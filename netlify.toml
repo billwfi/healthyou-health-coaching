@@ -1,0 +1,18 @@
+[build]
+  publish = "web"
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/coach"
+  to = "/coach/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/coach/*"
+  to = "/coach/:splat"
+  status = 200

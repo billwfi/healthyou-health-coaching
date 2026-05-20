@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coach Dashboard — HealYou</title>
+  <link rel="stylesheet" href="/assets/css/style.css" />
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+</head>
+<body>
+
+<header class="header">
+  <a class="header-logo" href="/">Heal<span>You</span></a>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span id="header-name" style="font-size:.9rem;opacity:.8;"></span>
+    <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);" id="logout-btn" onclick="logout()" style="display:none;">Log Out</button>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- Login wall -->
+  <div id="login-wall" class="login-wall">
+    <h2>Coach Portal</h2>
+    <p>Sign in to view and manage your appointments.</p>
+    <button class="btn btn-primary" onclick="netlifyIdentity.open()">Sign In</button>
+  </div>
+
+  <!-- Dashboard (shown after login) -->
+  <div id="dashboard" style="display:none;">
+    <h1 class="page-title" id="dash-title">My Appointments</h1>
+    <p class="page-subtitle" id="dash-subtitle"></p>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('upcoming', this)">Upcoming</button>
+      <button class="tab" onclick="switchTab('past', this)">Past</button>
+      <button class="tab" onclick="switchTab('all', this)">All</button>
+    </div>
+
+    <div id="appt-list" class="appt-list">
+      <div class="empty">Loading appointments...</div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+let allAppointments = [];
+let currentTab = 'upcoming';
+let authToken = null;
+
+netlifyIdentity.on('login', user => {
+  authToken = user.token.access_token;
+  showDashboard(user);
+});
+
+netlifyIdentity.on('logout', () => {
+  authToken = null;
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('login-wall').style.display = '';
+});
+
+netlifyIdentity.on('init', user => {
+  if (user) {
+    authToken = user.token.access_token;
+    showDashboard(user);
+  }
+});
+
+function logout() {
+  netlifyIdentity.logout();
+}
+
+async function showDashboard(user) {
+  document.getElementById('login-wall').style.display = 'none';
+  document.getElementById('dashboard').style.display = '';
+  document.getElementById('logout-btn').style.display = '';
+  document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
+
+  await loadAppointments();
+}
+
+async function loadAppointments() {
+  try {
+    const r = await fetch('/api/appointments', {
+      headers: { 'Authorization': 'Bearer ' + authToken },
+    });
+    if (r.status === 401) {
+      document.getElementById('appt-list').innerHTML = '<div class="empty">Not authorized. Make sure your coach profile is set up.</div>';
+      return;
+    }
+    const data = await r.json();
+    allAppointments = data.appointments || [];
+    const coach = data.coach;
+    document.getElementById('dash-subtitle').textContent = coach ? `Welcome back, ${coach.name}` : '';
+    renderList();
+  } catch (e) {
+    document.getElementById('appt-list').innerHTML = `<div class="empty">Error loading appointments: ${e.message}</div>`;
+  }
+}
+
+function switchTab(tab, el) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderList();
+}
+
+function renderList() {
+  const now = new Date();
+  let items = allAppointments;
+
+  if (currentTab === 'upcoming') {
+    items = allAppointments.filter(a =>
+      new Date(a.scheduled_at) >= now && a.status !== 'cancelled'
+    ).sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
+  } else if (currentTab === 'past') {
+    items = allAppointments.filter(a =>
+      new Date(a.scheduled_at) < now || a.status === 'completed' || a.status === 'no_show'
+    ).sort((a, b) => new Date(b.scheduled_at) - new Date(a.scheduled_at));
+  } else {
+    items = [...allAppointments].sort((a, b) => new Date(b.scheduled_at) - new Date(a.scheduled_at));
+  }
+
+  const list = document.getElementById('appt-list');
+  if (!items.length) {
+    list.innerHTML = `<div class="empty">No ${currentTab} appointments.</div>`;
+    return;
+  }
+
+  list.innerHTML = items.map(a => `
+    <a class="appt-row" href="/coach/appointment.html?id=${a.id}">
+      <div>
+        <div class="appt-client">${esc(a.client_name)}</div>
+        <div class="appt-meta">${fmtDt(a.scheduled_at)} &bull; ${apptTypeLabel(a.appointment_type)}</div>
+      </div>
+      <span class="badge badge-${a.status}">${a.status.replace('_',' ')}</span>
+      <span style="color:var(--gray-400);font-size:1rem;">&#8250;</span>
+    </a>
+  `).join('');
+}
+
+function fmtDt(iso) {
+  return new Date(iso).toLocaleString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric',
+    hour: 'numeric', minute: '2-digit',
+  });
+}
+function apptTypeLabel(t) {
+  return { initial: 'Initial Consultation', follow_up: 'Follow-Up', check_in: 'Check-In' }[t] || t;
+}
+function esc(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>

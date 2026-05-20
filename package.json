@@ -1,0 +1,9 @@
+{
+  "name": "healthyou-health-coaching",
+  "version": "1.0.0",
+  "description": "HealYou Health Coaching — appointment scheduling and session management",
+  "private": true,
+  "dependencies": {
+    "pg": "^8.13.3"
+  }
+}

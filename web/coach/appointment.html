@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Appointment — HealYou</title>
+  <link rel="stylesheet" href="/assets/css/style.css" />
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+</head>
+<body>
+
+<header class="header">
+  <a class="header-logo" href="/">Heal<span>You</span></a>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span id="header-name" style="font-size:.9rem;opacity:.8;"></span>
+    <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);" onclick="netlifyIdentity.logout()">Log Out</button>
+  </div>
+</header>
+
+<main class="container">
+
+  <div id="login-wall" class="login-wall">
+    <h2>Coach Portal</h2>
+    <p>Sign in to view this appointment.</p>
+    <button class="btn btn-primary" onclick="netlifyIdentity.open()">Sign In</button>
+  </div>
+
+  <div id="content" style="display:none;">
+    <a href="/coach/" class="back-link">&#8592; Back to Dashboard</a>
+
+    <!-- Appointment info -->
+    <div class="card" id="appt-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+        <div>
+          <div class="card-title" style="margin-bottom:0;" id="client-name-title">Loading...</div>
+          <div style="font-size:.85rem;color:var(--gray-400);" id="appt-meta"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="badge" id="status-badge"></span>
+          <select id="status-select" onchange="updateStatus(this.value)" class="btn btn-ghost btn-sm" style="padding:5px 10px;">
+            <option value="scheduled">Scheduled</option>
+            <option value="completed">Completed</option>
+            <option value="no_show">No Show</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="detail-grid">
+        <div class="detail-item">
+          <label>Client Email</label>
+          <div class="value" id="client-email"></div>
+        </div>
+        <div class="detail-item">
+          <label>Phone</label>
+          <div class="value" id="client-phone"></div>
+        </div>
+        <div class="detail-item">
+          <label>Date &amp; Time</label>
+          <div class="value" id="appt-datetime"></div>
+        </div>
+        <div class="detail-item">
+          <label>Session Type</label>
+          <div class="value" id="appt-type"></div>
+        </div>
+      </div>
+
+      <div id="intake-row" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--gray-200);">
+        <label style="font-size:.8rem;font-weight:500;color:var(--gray-400);">Client's Intake Notes</label>
+        <div id="intake-notes" style="margin-top:4px;font-size:.9rem;color:var(--gray-600);font-style:italic;"></div>
+      </div>
+    </div>
+
+    <!-- Coaching Notes -->
+    <div class="card">
+      <div class="card-title">Coaching Notes</div>
+
+      <!-- Stage of Change -->
+      <div style="margin-bottom:20px;">
+        <label style="display:block;margin-bottom:10px;">Stage of Change</label>
+        <div class="soc-grid" id="soc-grid">
+          <div class="soc-option" data-value="precontemplation" onclick="selectSoc(this)">
+            <span class="soc-label">Precontemplation</span>
+            <span class="soc-desc">Not yet considering change</span>
+          </div>
+          <div class="soc-option" data-value="contemplation" onclick="selectSoc(this)">
+            <span class="soc-label">Contemplation</span>
+            <span class="soc-desc">Thinking about change</span>
+          </div>
+          <div class="soc-option" data-value="preparation" onclick="selectSoc(this)">
+            <span class="soc-label">Preparation</span>
+            <span class="soc-desc">Getting ready to act</span>
+          </div>
+          <div class="soc-option" data-value="action" onclick="selectSoc(this)">
+            <span class="soc-label">Action</span>
+            <span class="soc-desc">Actively making changes</span>
+          </div>
+          <div class="soc-option" data-value="maintenance" onclick="selectSoc(this)">
+            <span class="soc-label">Maintenance</span>
+            <span class="soc-desc">Sustaining the change</span>
+          </div>
+          <div class="soc-option" data-value="relapse" onclick="selectSoc(this)">
+            <span class="soc-label">Relapse</span>
+            <span class="soc-desc">Returned to old behavior</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notes fields -->
+      <div class="form-grid">
+        <div class="form-group span-2">
+          <label for="presenting-concern">Presenting Concern</label>
+          <textarea id="presenting-concern" placeholder="What is the client's primary concern or reason for seeking coaching?"></textarea>
+        </div>
+        <div class="form-group span-2">
+          <label for="client-goals">Client Goals</label>
+          <textarea id="client-goals" placeholder="SMART goals identified in this session..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="motivational-factors">Motivational Factors</label>
+          <textarea id="motivational-factors" placeholder="What motivates the client? Values, desires, reasons for change..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="barriers">Barriers &amp; Challenges</label>
+          <textarea id="barriers" placeholder="Obstacles identified: time, resources, beliefs, support systems..."></textarea>
+        </div>
+        <div class="form-group span-2">
+          <label for="action-steps">Action Steps</label>
+          <textarea id="action-steps" placeholder="Specific actions the client will take before the next session..."></textarea>
+        </div>
+        <div class="form-group span-2">
+          <label for="follow-up-plan">Follow-Up Plan</label>
+          <textarea id="follow-up-plan" placeholder="Next session focus, check-in schedule, referrals..."></textarea>
+        </div>
+        <div class="form-group span-2">
+          <label for="session-notes">Session Notes</label>
+          <textarea id="session-notes" style="min-height:120px;" placeholder="General session observations, key themes, coach reflections..."></textarea>
+        </div>
+      </div>
+
+      <div class="save-bar">
+        <span id="save-status" style="font-size:.85rem;color:var(--gray-400);align-self:center;"></span>
+        <button class="btn btn-primary" id="save-btn" onclick="saveNotes()">Save Notes</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+let authToken = null;
+let apptId = null;
+let selectedSoc = null;
+
+netlifyIdentity.on('login', user => {
+  authToken = user.token.access_token;
+  document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
+  init();
+});
+netlifyIdentity.on('logout', () => { location.href = '/coach/'; });
+netlifyIdentity.on('init', user => {
+  if (!user) return;
+  authToken = user.token.access_token;
+  document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
+  init();
+});
+
+async function init() {
+  apptId = new URLSearchParams(location.search).get('id');
+  if (!apptId) { location.href = '/coach/'; return; }
+
+  document.getElementById('login-wall').style.display = 'none';
+  document.getElementById('content').style.display = '';
+
+  try {
+    const r = await fetch(`/api/appointments?id=${apptId}`, {
+      headers: { 'Authorization': 'Bearer ' + authToken },
+    });
+    if (!r.ok) throw new Error('Failed to load appointment');
+    const a = await r.json();
+    renderAppointment(a);
+  } catch (e) {
+    document.getElementById('content').innerHTML = `<div class="empty">Error: ${e.message}</div>`;
+  }
+}
+
+function renderAppointment(a) {
+  document.title = `${a.client_name} — HealYou`;
+  document.getElementById('client-name-title').textContent = a.client_name;
+  document.getElementById('appt-meta').textContent = fmtDt(a.scheduled_at) + ' · ' + apptTypeLabel(a.appointment_type);
+  document.getElementById('client-email').textContent = a.client_email;
+  document.getElementById('client-phone').textContent = a.client_phone || '—';
+  document.getElementById('appt-datetime').textContent = fmtDt(a.scheduled_at);
+  document.getElementById('appt-type').textContent = apptTypeLabel(a.appointment_type);
+
+  const badge = document.getElementById('status-badge');
+  badge.textContent = a.status.replace('_',' ');
+  badge.className = `badge badge-${a.status}`;
+  document.getElementById('status-select').value = a.status;
+
+  if (a.intake_notes) {
+    document.getElementById('intake-row').style.display = '';
+    document.getElementById('intake-notes').textContent = a.intake_notes;
+  }
+
+  // Populate existing notes
+  if (a.stage_of_change) {
+    const el = document.querySelector(`.soc-option[data-value="${a.stage_of_change}"]`);
+    if (el) { el.classList.add('selected'); selectedSoc = a.stage_of_change; }
+  }
+  setField('presenting-concern', a.presenting_concern);
+  setField('client-goals', a.client_goals);
+  setField('motivational-factors', a.motivational_factors);
+  setField('barriers', a.barriers);
+  setField('action-steps', a.action_steps);
+  setField('follow-up-plan', a.follow_up_plan);
+  setField('session-notes', a.session_notes);
+
+  if (a.notes_updated_at) {
+    document.getElementById('save-status').textContent = 'Last saved ' + fmtDt(a.notes_updated_at);
+  }
+}
+
+function selectSoc(el) {
+  document.querySelectorAll('.soc-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedSoc = el.dataset.value;
+}
+
+async function saveNotes() {
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+
+  try {
+    const r = await fetch('/api/notes', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + authToken,
+      },
+      body: JSON.stringify({
+        appointment_id:     parseInt(apptId),
+        stage_of_change:    selectedSoc,
+        presenting_concern: document.getElementById('presenting-concern').value,
+        client_goals:       document.getElementById('client-goals').value,
+        motivational_factors: document.getElementById('motivational-factors').value,
+        barriers:           document.getElementById('barriers').value,
+        action_steps:       document.getElementById('action-steps').value,
+        follow_up_plan:     document.getElementById('follow-up-plan').value,
+        session_notes:      document.getElementById('session-notes').value,
+      }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    document.getElementById('save-status').textContent = 'Saved ' + new Date().toLocaleTimeString();
+    showToast('Notes saved');
+  } catch (e) {
+    showToast('Save failed: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Notes';
+  }
+}
+
+async function updateStatus(status) {
+  try {
+    const r = await fetch('/api/appointments', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + authToken,
+      },
+      body: JSON.stringify({ id: parseInt(apptId), status }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    const badge = document.getElementById('status-badge');
+    badge.textContent = status.replace('_',' ');
+    badge.className = `badge badge-${status}`;
+    showToast('Status updated');
+  } catch (e) {
+    showToast('Update failed: ' + e.message);
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function setField(id, val) {
+  if (val) document.getElementById(id).value = val;
+}
+function fmtDt(iso) {
+  return new Date(iso).toLocaleString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric',
+    hour: 'numeric', minute: '2-digit',
+  });
+}
+function apptTypeLabel(t) {
+  return { initial: 'Initial Consultation', follow_up: 'Follow-Up', check_in: 'Check-In' }[t] || t;
+}
+</script>
+</body>
+</html>
