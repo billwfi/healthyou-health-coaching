@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — HealYou</title>
+  <link rel="stylesheet" href="/assets/css/style.css" />
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+</head>
+<body>
+
+<header class="header">
+  <a class="header-logo" href="/admin/"><img src="/assets/img/logo-icon.svg" alt="">Health<span>you</span></a>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span id="header-name" style="font-size:.9rem;opacity:.8;"></span>
+    <a href="/coach/" class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);">Coach Portal</a>
+    <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);" onclick="netlifyIdentity.logout()">Log Out</button>
+  </div>
+</header>
+
+<nav class="subnav">
+  <a href="/admin/" class="subnav-item active">Dashboard</a>
+  <a href="/admin/coaches.html" class="subnav-item">Manage Coaches</a>
+  <a href="/admin/availability.html" class="subnav-item">Availability</a>
+</nav>
+
+<main class="container">
+
+  <div id="login-wall" class="login-wall">
+    <h2>Admin Portal</h2>
+    <p>Sign in to manage coaches and settings.</p>
+    <button class="btn btn-primary" onclick="netlifyIdentity.open()">Sign In</button>
+  </div>
+
+  <div id="content" style="display:none;">
+    <h1 class="page-title">Admin Dashboard</h1>
+    <p class="page-subtitle" id="dash-subtitle"></p>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:8px;">
+
+      <a href="/admin/coaches.html" class="admin-card">
+        <div class="admin-card-icon">&#128100;</div>
+        <div class="admin-card-title">Manage Coaches</div>
+        <div class="admin-card-desc">Add, edit, or deactivate coaching staff members.</div>
+      </a>
+
+      <a href="/admin/availability.html" class="admin-card">
+        <div class="admin-card-icon">&#128197;</div>
+        <div class="admin-card-title">Availability</div>
+        <div class="admin-card-desc">Set weekly recurring availability for each coach.</div>
+      </a>
+
+      <a href="/coach/" class="admin-card">
+        <div class="admin-card-icon">&#128203;</div>
+        <div class="admin-card-title">Coach Portal</div>
+        <div class="admin-card-desc">View appointments and session notes as a coach.</div>
+      </a>
+
+    </div>
+  </div>
+
+</main>
+
+<style>
+.admin-card {
+  display: block;
+  background: #fff;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  padding: 24px 20px;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color .15s, box-shadow .15s;
+}
+.admin-card:hover { border-color: var(--teal); box-shadow: var(--shadow-md); }
+.admin-card-icon  { font-size: 2rem; margin-bottom: 12px; }
+.admin-card-title { font-weight: 700; font-size: 1rem; margin-bottom: 6px; color: var(--gray-800); }
+.admin-card-desc  { font-size: .85rem; color: var(--gray-400); line-height: 1.5; }
+</style>
+
+<script>
+let authToken = null;
+
+netlifyIdentity.on('init', user => {
+  if (!user) return;
+  authToken = user.token.access_token;
+  boot(user);
+});
+netlifyIdentity.on('login', user => {
+  authToken = user.token.access_token;
+  boot(user);
+});
+netlifyIdentity.on('logout', () => {
+  document.getElementById('content').style.display = 'none';
+  document.getElementById('login-wall').style.display = '';
+});
+
+function boot(user) {
+  document.getElementById('login-wall').style.display = 'none';
+  document.getElementById('content').style.display = '';
+  document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
+  document.getElementById('dash-subtitle').textContent =
+    'Welcome, ' + (user.user_metadata?.full_name || user.email);
+}
+</script>
+</body>
+</html>

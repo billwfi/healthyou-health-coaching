@@ -3,30 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Coach Availability — HealYou</title>
+  <title>Availability — HealYou Admin</title>
   <link rel="stylesheet" href="/assets/css/style.css" />
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
 </head>
 <body>
 
 <header class="header">
-  <a class="header-logo" href="/coach/"><img src="/assets/img/logo-icon.svg" alt="">Health<span>you</span></a>
+  <a class="header-logo" href="/admin/"><img src="/assets/img/logo-icon.svg" alt="">Health<span>you</span></a>
   <div style="display:flex;align-items:center;gap:12px;">
     <span id="header-name" style="font-size:.9rem;opacity:.8;"></span>
+    <a href="/coach/" class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);">Coach Portal</a>
     <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);" onclick="netlifyIdentity.logout()">Log Out</button>
   </div>
 </header>
 
 <nav class="subnav">
-  <a href="/coach/" class="subnav-item">My Appointments</a>
-  <a href="/coach/admin/coaches.html" class="subnav-item">Manage Coaches</a>
-  <a href="/coach/admin/availability.html" class="subnav-item active">Availability</a>
+  <a href="/admin/" class="subnav-item">Dashboard</a>
+  <a href="/admin/coaches.html" class="subnav-item">Manage Coaches</a>
+  <a href="/admin/availability.html" class="subnav-item active">Availability</a>
 </nav>
 
 <main class="container">
 
   <div id="login-wall" class="login-wall">
-    <h2>Coach Portal</h2>
+    <h2>Admin Portal</h2>
     <p>Sign in to manage availability.</p>
     <button class="btn btn-primary" onclick="netlifyIdentity.open()">Sign In</button>
   </div>
@@ -96,9 +97,9 @@
 
 <script>
 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-let authToken  = null;
-let coaches    = [];
-let slots      = [];
+let authToken       = null;
+let coaches         = [];
+let slots           = [];
 let selectedCoachId = null;
 
 netlifyIdentity.on('init', user => {
@@ -110,7 +111,10 @@ netlifyIdentity.on('login', user => {
   authToken = user.token.access_token;
   boot(user);
 });
-netlifyIdentity.on('logout', () => { location.href = '/coach/'; });
+netlifyIdentity.on('logout', () => {
+  document.getElementById('content').style.display = 'none';
+  document.getElementById('login-wall').style.display = '';
+});
 
 async function boot(user) {
   document.getElementById('login-wall').style.display = 'none';
@@ -166,10 +170,8 @@ async function loadSlots() {
 }
 
 function renderSchedule() {
-  const wrap = document.getElementById('avail-week');
-  // Show Mon–Sun order
+  const wrap  = document.getElementById('avail-week');
   const order = [1,2,3,4,5,6,0];
-
   wrap.innerHTML = order.map(day => {
     const daySlots = slots.filter(s => s.day_of_week === day);
     return `
@@ -192,56 +194,41 @@ function renderSchedule() {
       </div>
     `;
   }).join('');
-
   document.getElementById('schedule').style.display = '';
   document.getElementById('no-coach').style.display = 'none';
 }
 
 function openModal(presetDay) {
   document.getElementById('modal-error').style.display = 'none';
-  if (presetDay !== undefined) {
-    document.getElementById('f-day').value = presetDay;
-  }
+  if (presetDay !== undefined) document.getElementById('f-day').value = presetDay;
   document.getElementById('modal-backdrop').style.display = 'flex';
 }
-function closeModal() {
-  document.getElementById('modal-backdrop').style.display = 'none';
-}
-function closeModalOutside(e) {
-  if (e.target === document.getElementById('modal-backdrop')) closeModal();
-}
+function closeModal() { document.getElementById('modal-backdrop').style.display = 'none'; }
+function closeModalOutside(e) { if (e.target === document.getElementById('modal-backdrop')) closeModal(); }
 
 async function saveSlot() {
   const day   = parseInt(document.getElementById('f-day').value);
   const start = document.getElementById('f-start').value;
   const end   = document.getElementById('f-end').value;
-
   if (!start || !end) { showError('Start and end time are required.'); return; }
   if (start >= end)   { showError('Start time must be before end time.'); return; }
 
   const btn = document.getElementById('modal-save-btn');
-  btn.disabled = true;
-  btn.textContent = 'Saving…';
-
+  btn.disabled = true; btn.textContent = 'Saving…';
   try {
     const r = await fetch('/api/availability', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
       body: JSON.stringify({ coach_id: selectedCoachId, day_of_week: day, start_time: start, end_time: end }),
     });
-    if (!r.ok) {
-      const err = await r.json();
-      showError(err.error || 'Failed to save');
-      return;
-    }
+    if (!r.ok) { showError((await r.json()).error || 'Failed to save'); return; }
     closeModal();
     showToast('Slot added');
     await loadSlots();
   } catch (e) {
     showError(e.message);
   } finally {
-    btn.disabled = false;
-    btn.textContent = 'Add Slot';
+    btn.disabled = false; btn.textContent = 'Add Slot';
   }
 }
 
@@ -256,27 +243,17 @@ async function deleteSlot(id) {
     if (!r.ok) throw new Error((await r.json()).error);
     showToast('Slot removed');
     await loadSlots();
-  } catch (e) {
-    showToast('Error: ' + e.message);
-  }
+  } catch (e) { showToast('Error: ' + e.message); }
 }
 
 function fmtTime(t) {
-  // t = "HH:MM:SS" or "HH:MM"
   const [h, m] = t.split(':').map(Number);
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  const h12  = h % 12 || 12;
-  return `${h12}:${String(m).padStart(2,'0')} ${ampm}`;
+  return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${h >= 12 ? 'PM' : 'AM'}`;
 }
-function showError(msg) {
-  const el = document.getElementById('modal-error');
-  el.textContent = msg;
-  el.style.display = '';
-}
+function showError(msg) { const e = document.getElementById('modal-error'); e.textContent = msg; e.style.display = ''; }
 function showToast(msg) {
   const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
+  t.textContent = msg; t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 2800);
 }
 </script>

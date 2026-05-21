@@ -3,30 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Manage Coaches — HealYou</title>
+  <title>Manage Coaches — HealYou Admin</title>
   <link rel="stylesheet" href="/assets/css/style.css" />
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
 </head>
 <body>
 
 <header class="header">
-  <a class="header-logo" href="/coach/"><img src="/assets/img/logo-icon.svg" alt="">Health<span>you</span></a>
+  <a class="header-logo" href="/admin/"><img src="/assets/img/logo-icon.svg" alt="">Health<span>you</span></a>
   <div style="display:flex;align-items:center;gap:12px;">
     <span id="header-name" style="font-size:.9rem;opacity:.8;"></span>
+    <a href="/coach/" class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);">Coach Portal</a>
     <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);" onclick="netlifyIdentity.logout()">Log Out</button>
   </div>
 </header>
 
 <nav class="subnav">
-  <a href="/coach/" class="subnav-item">My Appointments</a>
-  <a href="/coach/admin/coaches.html" class="subnav-item active">Manage Coaches</a>
-  <a href="/coach/admin/availability.html" class="subnav-item">Availability</a>
+  <a href="/admin/" class="subnav-item">Dashboard</a>
+  <a href="/admin/coaches.html" class="subnav-item active">Manage Coaches</a>
+  <a href="/admin/availability.html" class="subnav-item">Availability</a>
 </nav>
 
 <main class="container">
 
   <div id="login-wall" class="login-wall">
-    <h2>Coach Portal</h2>
+    <h2>Admin Portal</h2>
     <p>Sign in to access admin features.</p>
     <button class="btn btn-primary" onclick="netlifyIdentity.open()">Sign In</button>
   </div>
@@ -42,13 +43,13 @@
     </div>
 
     <div class="card" style="padding:0;overflow:hidden;">
-      <table class="data-table" id="coaches-table">
+      <table class="data-table">
         <thead>
           <tr>
             <th>Coach</th>
             <th>Email</th>
             <th>Status</th>
-            <th style="width:140px;">Actions</th>
+            <th style="width:160px;">Actions</th>
           </tr>
         </thead>
         <tbody id="coaches-tbody">
@@ -102,7 +103,10 @@ netlifyIdentity.on('login', user => {
   authToken = user.token.access_token;
   boot(user);
 });
-netlifyIdentity.on('logout', () => { location.href = '/coach/'; });
+netlifyIdentity.on('logout', () => {
+  document.getElementById('content').style.display = 'none';
+  document.getElementById('login-wall').style.display = '';
+});
 
 function boot(user) {
   document.getElementById('login-wall').style.display = 'none';
@@ -161,7 +165,6 @@ function openModal(id) {
   document.getElementById('modal-error').style.display = 'none';
   document.getElementById('modal-title').textContent = id ? 'Edit Coach' : 'Add Coach';
   document.getElementById('modal-save-btn').textContent = id ? 'Save Changes' : 'Add Coach';
-
   if (id) {
     const c = coaches.find(x => x.id === id);
     document.getElementById('f-name').value  = c.name;
@@ -176,43 +179,28 @@ function openModal(id) {
   document.getElementById('f-name').focus();
 }
 
-function closeModal() {
-  document.getElementById('modal-backdrop').style.display = 'none';
-}
-function closeModalOutside(e) {
-  if (e.target === document.getElementById('modal-backdrop')) closeModal();
-}
+function closeModal() { document.getElementById('modal-backdrop').style.display = 'none'; }
+function closeModalOutside(e) { if (e.target === document.getElementById('modal-backdrop')) closeModal(); }
 
 async function saveCoach() {
   const name  = document.getElementById('f-name').value.trim();
   const email = document.getElementById('f-email').value.trim();
   const bio   = document.getElementById('f-bio').value.trim();
-
-  if (!name || !email) {
-    showError('Name and email are required.');
-    return;
-  }
+  if (!name || !email) { showError('Name and email are required.'); return; }
 
   const btn = document.getElementById('modal-save-btn');
-  btn.disabled = true;
-  btn.textContent = 'Saving…';
-
+  btn.disabled = true; btn.textContent = 'Saving…';
   try {
     const method = editingId ? 'PUT' : 'POST';
     const body   = editingId
       ? { id: editingId, name, email, bio: bio || null }
       : { name, email, bio: bio || null };
-
     const r = await fetch('/api/coaches', {
       method,
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
       body: JSON.stringify(body),
     });
-    if (!r.ok) {
-      const err = await r.json();
-      showError(err.error || 'Save failed');
-      return;
-    }
+    if (!r.ok) { showError((await r.json()).error || 'Save failed'); return; }
     closeModal();
     showToast(editingId ? 'Coach updated' : 'Coach added');
     await loadCoaches();
@@ -226,8 +214,7 @@ async function saveCoach() {
 
 async function toggleActive(id, active) {
   const coach = coaches.find(c => c.id === id);
-  const label = active ? 'Activate' : 'Deactivate';
-  if (!confirm(`${label} ${coach?.name}?`)) return;
+  if (!confirm(`${active ? 'Activate' : 'Deactivate'} ${coach?.name}?`)) return;
   try {
     const r = await fetch('/api/coaches', {
       method: 'PUT',
@@ -237,25 +224,16 @@ async function toggleActive(id, active) {
     if (!r.ok) throw new Error((await r.json()).error);
     showToast(`Coach ${active ? 'activated' : 'deactivated'}`);
     await loadCoaches();
-  } catch (e) {
-    showToast('Error: ' + e.message);
-  }
+  } catch (e) { showToast('Error: ' + e.message); }
 }
 
-function showError(msg) {
-  const el = document.getElementById('modal-error');
-  el.textContent = msg;
-  el.style.display = '';
-}
+function showError(msg) { const e = document.getElementById('modal-error'); e.textContent = msg; e.style.display = ''; }
 function showToast(msg) {
   const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
+  t.textContent = msg; t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 2800);
 }
-function esc(s) {
-  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 </script>
 </body>
 </html>

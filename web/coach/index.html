@@ -13,15 +13,10 @@
   <a class="header-logo" href="/coach/"><img src="/assets/img/logo-icon.svg" alt="">Health<span>you</span></a>
   <div style="display:flex;align-items:center;gap:12px;">
     <span id="header-name" style="font-size:.9rem;opacity:.8;"></span>
+    <a href="/admin/" id="admin-btn" style="display:none;" class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);">Admin</a>
     <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);" id="logout-btn" onclick="logout()" style="display:none;">Log Out</button>
   </div>
 </header>
-
-<nav class="subnav" id="main-nav" style="display:none;">
-  <a href="/coach/" class="subnav-item active">My Appointments</a>
-  <a href="/coach/admin/coaches.html" class="subnav-item">Manage Coaches</a>
-  <a href="/coach/admin/availability.html" class="subnav-item">Availability</a>
-</nav>
 
 <main class="container">
 
@@ -73,9 +68,9 @@ netlifyIdentity.on('login', user => {
 netlifyIdentity.on('logout', () => {
   authToken = null;
   document.getElementById('dashboard').style.display = 'none';
-  document.getElementById('main-nav').style.display = 'none';
   document.getElementById('login-wall').style.display = '';
   document.getElementById('logout-btn').style.display = 'none';
+  document.getElementById('admin-btn').style.display = 'none';
 });
 
 netlifyIdentity.on('init', user => {
@@ -92,8 +87,8 @@ function logout() {
 async function showDashboard(user) {
   document.getElementById('login-wall').style.display = 'none';
   document.getElementById('dashboard').style.display = '';
-  document.getElementById('main-nav').style.display = '';
   document.getElementById('logout-btn').style.display = '';
+  document.getElementById('admin-btn').style.display = '';
   document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
 
   await loadAppointments();
