@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manage Coaches — HealYou</title>
+  <link rel="stylesheet" href="/assets/css/style.css" />
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+</head>
+<body>
+
+<header class="header">
+  <a class="header-logo" href="/coach/">Heal<span>You</span></a>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span id="header-name" style="font-size:.9rem;opacity:.8;"></span>
+    <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);" onclick="netlifyIdentity.logout()">Log Out</button>
+  </div>
+</header>
+
+<nav class="subnav">
+  <a href="/coach/" class="subnav-item">My Appointments</a>
+  <a href="/coach/admin/coaches.html" class="subnav-item active">Manage Coaches</a>
+  <a href="/coach/admin/availability.html" class="subnav-item">Availability</a>
+</nav>
+
+<main class="container">
+
+  <div id="login-wall" class="login-wall">
+    <h2>Coach Portal</h2>
+    <p>Sign in to access admin features.</p>
+    <button class="btn btn-primary" onclick="netlifyIdentity.open()">Sign In</button>
+  </div>
+
+  <div id="content" style="display:none;">
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h1 class="page-title" style="margin-bottom:2px;">Manage Coaches</h1>
+        <p style="color:var(--gray-400);font-size:.9rem;">Add, edit, or deactivate coaching staff.</p>
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">+ Add Coach</button>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;">
+      <table class="data-table" id="coaches-table">
+        <thead>
+          <tr>
+            <th>Coach</th>
+            <th>Email</th>
+            <th>Status</th>
+            <th style="width:140px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="coaches-tbody">
+          <tr><td colspan="4" class="empty">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</main>
+
+<!-- Add / Edit Modal -->
+<div id="modal-backdrop" class="modal-backdrop" style="display:none;" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Add Coach</div>
+    <div class="form-grid full">
+      <div class="form-group">
+        <label for="f-name">Full Name</label>
+        <input id="f-name" type="text" placeholder="e.g. Sarah Johnson" />
+      </div>
+      <div class="form-group">
+        <label for="f-email">Email (login address)</label>
+        <input id="f-email" type="email" placeholder="coach@healthyou.com" />
+      </div>
+      <div class="form-group">
+        <label for="f-bio">Short Bio</label>
+        <textarea id="f-bio" rows="3" placeholder="Certified health coach specializing in…"></textarea>
+      </div>
+    </div>
+    <div id="modal-error" style="display:none;margin-top:12px;font-size:.85rem;color:var(--red);"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="modal-save-btn" onclick="saveCoach()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let authToken = null;
+let editingId  = null;
+let coaches    = [];
+
+netlifyIdentity.on('init', user => {
+  if (!user) return;
+  authToken = user.token.access_token;
+  boot(user);
+});
+netlifyIdentity.on('login', user => {
+  authToken = user.token.access_token;
+  boot(user);
+});
+netlifyIdentity.on('logout', () => { location.href = '/coach/'; });
+
+function boot(user) {
+  document.getElementById('login-wall').style.display = 'none';
+  document.getElementById('content').style.display = '';
+  document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
+  loadCoaches();
+}
+
+async function loadCoaches() {
+  try {
+    const r = await fetch('/api/coaches?admin=true', {
+      headers: { 'Authorization': 'Bearer ' + authToken },
+    });
+    if (!r.ok) throw new Error(await r.text());
+    coaches = await r.json();
+    renderTable();
+  } catch (e) {
+    document.getElementById('coaches-tbody').innerHTML =
+      `<tr><td colspan="4" class="empty">Error loading coaches: ${esc(e.message)}</td></tr>`;
+  }
+}
+
+function renderTable() {
+  const tbody = document.getElementById('coaches-tbody');
+  if (!coaches.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty">No coaches yet. Add one to get started.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = coaches.map(c => `
+    <tr>
+      <td>
+        <div style="font-weight:600;">${esc(c.name)}</div>
+        ${c.bio ? `<div style="font-size:.8rem;color:var(--gray-400);margin-top:2px;">${esc(c.bio.slice(0,60))}${c.bio.length>60?'…':''}</div>` : ''}
+      </td>
+      <td style="color:var(--gray-600);">${esc(c.email)}</td>
+      <td>
+        <span class="badge ${c.active ? 'badge-completed' : 'badge-cancelled'}">
+          ${c.active ? 'Active' : 'Inactive'}
+        </span>
+      </td>
+      <td>
+        <div class="actions">
+          <button class="btn btn-ghost btn-sm" onclick="openModal(${c.id})">Edit</button>
+          ${c.active
+            ? `<button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red);" onclick="toggleActive(${c.id},false)">Deactivate</button>`
+            : `<button class="btn btn-ghost btn-sm" style="color:var(--green);border-color:var(--green);" onclick="toggleActive(${c.id},true)">Activate</button>`
+          }
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openModal(id) {
+  editingId = id || null;
+  document.getElementById('modal-error').style.display = 'none';
+  document.getElementById('modal-title').textContent = id ? 'Edit Coach' : 'Add Coach';
+  document.getElementById('modal-save-btn').textContent = id ? 'Save Changes' : 'Add Coach';
+
+  if (id) {
+    const c = coaches.find(x => x.id === id);
+    document.getElementById('f-name').value  = c.name;
+    document.getElementById('f-email').value = c.email;
+    document.getElementById('f-bio').value   = c.bio || '';
+  } else {
+    document.getElementById('f-name').value  = '';
+    document.getElementById('f-email').value = '';
+    document.getElementById('f-bio').value   = '';
+  }
+  document.getElementById('modal-backdrop').style.display = 'flex';
+  document.getElementById('f-name').focus();
+}
+
+function closeModal() {
+  document.getElementById('modal-backdrop').style.display = 'none';
+}
+function closeModalOutside(e) {
+  if (e.target === document.getElementById('modal-backdrop')) closeModal();
+}
+
+async function saveCoach() {
+  const name  = document.getElementById('f-name').value.trim();
+  const email = document.getElementById('f-email').value.trim();
+  const bio   = document.getElementById('f-bio').value.trim();
+
+  if (!name || !email) {
+    showError('Name and email are required.');
+    return;
+  }
+
+  const btn = document.getElementById('modal-save-btn');
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+
+  try {
+    const method = editingId ? 'PUT' : 'POST';
+    const body   = editingId
+      ? { id: editingId, name, email, bio: bio || null }
+      : { name, email, bio: bio || null };
+
+    const r = await fetch('/api/coaches', {
+      method,
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) {
+      const err = await r.json();
+      showError(err.error || 'Save failed');
+      return;
+    }
+    closeModal();
+    showToast(editingId ? 'Coach updated' : 'Coach added');
+    await loadCoaches();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = editingId ? 'Save Changes' : 'Add Coach';
+  }
+}
+
+async function toggleActive(id, active) {
+  const coach = coaches.find(c => c.id === id);
+  const label = active ? 'Activate' : 'Deactivate';
+  if (!confirm(`${label} ${coach?.name}?`)) return;
+  try {
+    const r = await fetch('/api/coaches', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+      body: JSON.stringify({ id, active }),
+    });
+    if (!r.ok) throw new Error((await r.json()).error);
+    showToast(`Coach ${active ? 'activated' : 'deactivated'}`);
+    await loadCoaches();
+  } catch (e) {
+    showToast('Error: ' + e.message);
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById('modal-error');
+  el.textContent = msg;
+  el.style.display = '';
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+function esc(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>

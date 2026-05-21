@@ -43,7 +43,18 @@ CREATE TABLE IF NOT EXISTS coaching_notes (
   updated_at          TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS coach_availability (
+  id          SERIAL PRIMARY KEY,
+  coach_id    INTEGER REFERENCES coaches(id) ON DELETE CASCADE,
+  day_of_week INTEGER NOT NULL CHECK (day_of_week BETWEEN 0 AND 6), -- 0=Sun … 6=Sat
+  start_time  TIME NOT NULL,
+  end_time    TIME NOT NULL,
+  active      BOOLEAN DEFAULT true,
+  UNIQUE (coach_id, day_of_week, start_time)
+);
+
 -- Indexes
 CREATE INDEX IF NOT EXISTS idx_appointments_coach    ON appointments(coach_id);
 CREATE INDEX IF NOT EXISTS idx_appointments_scheduled ON appointments(scheduled_at);
 CREATE INDEX IF NOT EXISTS idx_coaching_notes_appt   ON coaching_notes(appointment_id);
+CREATE INDEX IF NOT EXISTS idx_availability_coach    ON coach_availability(coach_id);

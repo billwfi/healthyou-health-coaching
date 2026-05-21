@@ -17,6 +17,12 @@
   </div>
 </header>
 
+<nav class="subnav" id="main-nav" style="display:none;">
+  <a href="/coach/" class="subnav-item active">My Appointments</a>
+  <a href="/coach/admin/coaches.html" class="subnav-item">Manage Coaches</a>
+  <a href="/coach/admin/availability.html" class="subnav-item">Availability</a>
+</nav>
+
 <main class="container">
 
   <!-- Login wall -->
@@ -24,6 +30,16 @@
     <h2>Coach Portal</h2>
     <p>Sign in to view and manage your appointments.</p>
     <button class="btn btn-primary" onclick="netlifyIdentity.open()">Sign In</button>
+
+    <div class="demo-hint">
+      <div class="demo-hint-label">Demo Access</div>
+      <div class="demo-hint-row"><strong>Coach:</strong> <span>Sarah Johnson</span></div>
+      <div class="demo-hint-row"><strong>Email:</strong> <code>demo@healthyou.com</code></div>
+      <div class="demo-hint-row"><strong>Password:</strong> <code>Demo1234!</code></div>
+      <button class="btn btn-ghost btn-sm" style="margin-top:12px;width:100%;" onclick="netlifyIdentity.open()">
+        Sign In as Demo Coach
+      </button>
+    </div>
   </div>
 
   <!-- Dashboard (shown after login) -->
@@ -57,7 +73,9 @@ netlifyIdentity.on('login', user => {
 netlifyIdentity.on('logout', () => {
   authToken = null;
   document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('main-nav').style.display = 'none';
   document.getElementById('login-wall').style.display = '';
+  document.getElementById('logout-btn').style.display = 'none';
 });
 
 netlifyIdentity.on('init', user => {
@@ -74,6 +92,7 @@ function logout() {
 async function showDashboard(user) {
   document.getElementById('login-wall').style.display = 'none';
   document.getElementById('dashboard').style.display = '';
+  document.getElementById('main-nav').style.display = '';
   document.getElementById('logout-btn').style.display = '';
   document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
 

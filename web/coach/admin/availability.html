@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coach Availability — HealYou</title>
+  <link rel="stylesheet" href="/assets/css/style.css" />
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+</head>
+<body>
+
+<header class="header">
+  <a class="header-logo" href="/coach/">Heal<span>You</span></a>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span id="header-name" style="font-size:.9rem;opacity:.8;"></span>
+    <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.5);" onclick="netlifyIdentity.logout()">Log Out</button>
+  </div>
+</header>
+
+<nav class="subnav">
+  <a href="/coach/" class="subnav-item">My Appointments</a>
+  <a href="/coach/admin/coaches.html" class="subnav-item">Manage Coaches</a>
+  <a href="/coach/admin/availability.html" class="subnav-item active">Availability</a>
+</nav>
+
+<main class="container">
+
+  <div id="login-wall" class="login-wall">
+    <h2>Coach Portal</h2>
+    <p>Sign in to manage availability.</p>
+    <button class="btn btn-primary" onclick="netlifyIdentity.open()">Sign In</button>
+  </div>
+
+  <div id="content" style="display:none;">
+
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h1 class="page-title" style="margin-bottom:2px;">Coach Availability</h1>
+        <p style="color:var(--gray-400);font-size:.9rem;">Set weekly recurring availability per coach.</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <label for="coach-select" style="font-size:.88rem;font-weight:500;color:var(--gray-600);">Viewing:</label>
+        <select id="coach-select" onchange="onCoachChange()" style="min-width:200px;">
+          <option value="">— select a coach —</option>
+        </select>
+        <button class="btn btn-primary" id="add-slot-btn" onclick="openModal()" style="display:none;">+ Add Slot</button>
+      </div>
+    </div>
+
+    <div id="schedule" style="display:none;">
+      <div class="avail-week" id="avail-week"></div>
+    </div>
+
+    <div id="no-coach" style="text-align:center;padding:60px 0;color:var(--gray-400);">
+      Select a coach above to view or edit their schedule.
+    </div>
+
+  </div>
+</main>
+
+<!-- Add Slot Modal -->
+<div id="modal-backdrop" class="modal-backdrop" style="display:none;" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <div class="modal-title">Add Availability Slot</div>
+    <div class="form-grid full">
+      <div class="form-group">
+        <label for="f-day">Day of Week</label>
+        <select id="f-day">
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+          <option value="6">Saturday</option>
+          <option value="0">Sunday</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="f-start">Start Time</label>
+        <input id="f-start" type="time" value="09:00" />
+      </div>
+      <div class="form-group">
+        <label for="f-end">End Time</label>
+        <input id="f-end" type="time" value="17:00" />
+      </div>
+    </div>
+    <div id="modal-error" style="display:none;margin-top:12px;font-size:.85rem;color:var(--red);"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="modal-save-btn" onclick="saveSlot()">Add Slot</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+let authToken  = null;
+let coaches    = [];
+let slots      = [];
+let selectedCoachId = null;
+
+netlifyIdentity.on('init', user => {
+  if (!user) return;
+  authToken = user.token.access_token;
+  boot(user);
+});
+netlifyIdentity.on('login', user => {
+  authToken = user.token.access_token;
+  boot(user);
+});
+netlifyIdentity.on('logout', () => { location.href = '/coach/'; });
+
+async function boot(user) {
+  document.getElementById('login-wall').style.display = 'none';
+  document.getElementById('content').style.display = '';
+  document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
+  await loadCoaches();
+}
+
+async function loadCoaches() {
+  try {
+    const r = await fetch('/api/coaches?admin=true', {
+      headers: { 'Authorization': 'Bearer ' + authToken },
+    });
+    if (!r.ok) throw new Error(await r.text());
+    coaches = await r.json();
+    const sel = document.getElementById('coach-select');
+    coaches.filter(c => c.active).forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.name;
+      sel.appendChild(opt);
+    });
+  } catch (e) {
+    showToast('Error loading coaches: ' + e.message);
+  }
+}
+
+async function onCoachChange() {
+  const id = document.getElementById('coach-select').value;
+  selectedCoachId = id || null;
+  if (!selectedCoachId) {
+    document.getElementById('schedule').style.display = 'none';
+    document.getElementById('no-coach').style.display = '';
+    document.getElementById('add-slot-btn').style.display = 'none';
+    return;
+  }
+  document.getElementById('add-slot-btn').style.display = '';
+  await loadSlots();
+}
+
+async function loadSlots() {
+  if (!selectedCoachId) return;
+  try {
+    const r = await fetch(`/api/availability?coach_id=${selectedCoachId}`, {
+      headers: { 'Authorization': 'Bearer ' + authToken },
+    });
+    if (!r.ok) throw new Error(await r.text());
+    slots = await r.json();
+    renderSchedule();
+  } catch (e) {
+    showToast('Error loading availability: ' + e.message);
+  }
+}
+
+function renderSchedule() {
+  const wrap = document.getElementById('avail-week');
+  // Show Mon–Sun order
+  const order = [1,2,3,4,5,6,0];
+
+  wrap.innerHTML = order.map(day => {
+    const daySlots = slots.filter(s => s.day_of_week === day);
+    return `
+      <div class="avail-day">
+        <div class="avail-day-header">
+          <span>${DAYS[day]}</span>
+          <button class="btn btn-ghost btn-sm" onclick="openModal(${day})">+ Add</button>
+        </div>
+        <div class="avail-slots">
+          ${daySlots.length
+            ? daySlots.map(s => `
+                <div class="avail-slot">
+                  <span class="avail-slot-time">${fmtTime(s.start_time)} – ${fmtTime(s.end_time)}</span>
+                  <button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red);padding:3px 8px;" onclick="deleteSlot(${s.id})">Remove</button>
+                </div>
+              `).join('')
+            : `<div class="avail-empty">No availability set</div>`
+          }
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('schedule').style.display = '';
+  document.getElementById('no-coach').style.display = 'none';
+}
+
+function openModal(presetDay) {
+  document.getElementById('modal-error').style.display = 'none';
+  if (presetDay !== undefined) {
+    document.getElementById('f-day').value = presetDay;
+  }
+  document.getElementById('modal-backdrop').style.display = 'flex';
+}
+function closeModal() {
+  document.getElementById('modal-backdrop').style.display = 'none';
+}
+function closeModalOutside(e) {
+  if (e.target === document.getElementById('modal-backdrop')) closeModal();
+}
+
+async function saveSlot() {
+  const day   = parseInt(document.getElementById('f-day').value);
+  const start = document.getElementById('f-start').value;
+  const end   = document.getElementById('f-end').value;
+
+  if (!start || !end) { showError('Start and end time are required.'); return; }
+  if (start >= end)   { showError('Start time must be before end time.'); return; }
+
+  const btn = document.getElementById('modal-save-btn');
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+
+  try {
+    const r = await fetch('/api/availability', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+      body: JSON.stringify({ coach_id: selectedCoachId, day_of_week: day, start_time: start, end_time: end }),
+    });
+    if (!r.ok) {
+      const err = await r.json();
+      showError(err.error || 'Failed to save');
+      return;
+    }
+    closeModal();
+    showToast('Slot added');
+    await loadSlots();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Add Slot';
+  }
+}
+
+async function deleteSlot(id) {
+  if (!confirm('Remove this availability slot?')) return;
+  try {
+    const r = await fetch('/api/availability', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+      body: JSON.stringify({ id }),
+    });
+    if (!r.ok) throw new Error((await r.json()).error);
+    showToast('Slot removed');
+    await loadSlots();
+  } catch (e) {
+    showToast('Error: ' + e.message);
+  }
+}
+
+function fmtTime(t) {
+  // t = "HH:MM:SS" or "HH:MM"
+  const [h, m] = t.split(':').map(Number);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12  = h % 12 || 12;
+  return `${h12}:${String(m).padStart(2,'0')} ${ampm}`;
+}
+function showError(msg) {
+  const el = document.getElementById('modal-error');
+  el.textContent = msg;
+  el.style.display = '';
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
