@@ -13,7 +13,7 @@ async function getCoachByEmail(email) {
 exports.handler = async function (event, context) {
   if (event.httpMethod === 'OPTIONS') return options();
 
-  const user = getUser(context);
+  const user = getUser(event, context);
   if (!user) return unauthorized();
 
   const coach = await getCoachByEmail(user.email).catch(() => null);

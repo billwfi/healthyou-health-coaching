@@ -12,7 +12,7 @@ exports.handler = async function (event, context) {
   if (event.httpMethod === 'OPTIONS') return options();
   if (event.httpMethod !== 'PUT') return { statusCode: 405, body: 'Method Not Allowed' };
 
-  const user = getUser(context);
+  const user = getUser(event, context);
   if (!user) return unauthorized();
 
   const coach = await getCoachByEmail(user.email).catch(() => null);

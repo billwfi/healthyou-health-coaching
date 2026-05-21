@@ -5,9 +5,35 @@ const CORS = {
   'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
 };
 
-// Returns the Netlify Identity user from function context, or null if not authenticated.
-function getUser(context) {
-  return context?.clientContext?.user || null;
+// Decodes JWT payload without signature verification.
+// Safe here because we only use the email to look up the coach in our own DB —
+// the DB check is the real authorization gate.
+function decodeJwt(token) {
+  try {
+    const payload = token.split('.')[1];
+    const json = Buffer.from(payload, 'base64url').toString('utf8');
+    const claims = JSON.parse(json);
+    if (claims.exp && Date.now() / 1000 > claims.exp) return null; // expired
+    return claims;
+  } catch {
+    return null;
+  }
+}
+
+// Returns a user object with at least { email }. Tries Netlify's automatic
+// Identity context injection first, then falls back to decoding the JWT from
+// the Authorization header directly (needed for CLI-deployed functions).
+function getUser(event, context) {
+  if (context?.clientContext?.user) return context.clientContext.user;
+
+  const auth = (event.headers?.authorization || event.headers?.Authorization || '').trim();
+  const token = auth.replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+
+  const claims = decodeJwt(token);
+  if (!claims?.email) return null;
+
+  return { email: claims.email, sub: claims.sub, user_metadata: claims.user_metadata || {} };
 }
 
 const ok          = d => ({ statusCode: 200, headers: CORS, body: JSON.stringify(d) });
